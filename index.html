@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inget Kerja Woii!!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-10">
+
+    <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+        
+        <div class="bg-indigo-600 p-6 text-white">
+            <h1 class="text-2xl font-bold text-center"><i class="fas fa-clipboard-list mr-2"></i>Daftar Tugas Kuliah & Kegiatan</h1>
+            <p class="text-center text-indigo-200 text-sm mt-1">Atur jadwal dan deadline-mu dengan mudah</p>
+        </div>
+
+        <div class="p-6 border-b border-gray-200 bg-gray-50">
+            <form id="taskForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <input type="hidden" id="taskId">
+                
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nama Tugas</label>
+                    <input type="text" id="taskName" required placeholder="Contoh: Makalah AI" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Matkul / Kerjaan</label>
+                    <input type="text" id="taskCategory" required placeholder="Contoh: Kecerdasan Buatan" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Deadline (DL)</label>
+                    <input type="date" id="taskDate" required 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+
+                <div class="md:col-span-4 flex justify-end">
+                    <button type="submit" id="submitBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300 flex items-center">
+                        <i class="fas fa-plus mr-2"></i> Tambah Tugas
+                    </button>
+                    <button type="button" id="cancelBtn" onclick="resetForm()" class="hidden ml-2 bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-6 rounded-lg transition duration-300">
+                        Batal
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="flex border-b border-gray-200">
+            <button onclick="switchTab('active')" id="tabActive" class="w-1/2 py-4 text-center font-medium text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50 focus:outline-none transition">
+                <i class="fas fa-hourglass-half mr-2"></i> Tugas Aktif
+            </button>
+            <button onclick="switchTab('completed')" id="tabCompleted" class="w-1/2 py-4 text-center font-medium text-gray-500 hover:text-indigo-600 focus:outline-none transition">
+                <i class="fas fa-check-circle mr-2"></i> Sudah Selesai
+            </button>
+        </div>
+
+        <div class="p-6 min-h-[300px]">
+            <ul id="taskList" class="space-y-3">
+                </ul>
+            <div id="emptyState" class="hidden flex-col items-center justify-center py-10 text-gray-400">
+                <i class="fas fa-tasks text-4xl mb-3"></i>
+                <p>Belum ada tugas di sini.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // State Awal
+        let tasks = JSON.parse(localStorage.getItem('myTasks')) || [];
+        let currentTab = 'active'; // 'active' atau 'completed'
+        let isEditing = false;
+
+        // Referensi Elemen DOM
+        const form = document.getElementById('taskForm');
+        const taskList = document.getElementById('taskList');
+        const emptyState = document.getElementById('emptyState');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+
+        // Fungsi Render List
+        function renderTasks() {
+            taskList.innerHTML = '';
+            
+            // Filter tugas berdasarkan tab yang aktif
+            const filteredTasks = tasks.filter(t => currentTab === 'active' ? !t.completed : t.completed);
+
+            if (filteredTasks.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+            }
+
+            // Loop dan buat elemen HTML
+            filteredTasks.forEach(task => {
+                const li = document.createElement('li');
+                li.className = `flex flex-col md:flex-row justify-between items-start md:items-center p-4 rounded-lg border-l-4 shadow-sm transition hover:shadow-md ${task.completed ? 'bg-green-50 border-green-500' : 'bg-white border-indigo-500'}`;
+                
+                // Format Tanggal agar lebih mudah dibaca
+                const dateOptions = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+                const formattedDate = new Date(task.date).toLocaleDateString('id-ID', dateOptions);
+
+                // Styling text jika selesai
+                const textStyle = task.completed ? 'line-through text-gray-400' : 'text-gray-800';
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-4 w-full md:w-auto mb-3 md:mb-0">
+                        <input type="checkbox" onchange="toggleComplete(${task.id})" ${task.completed ? 'checked' : ''} 
+                            class="w-6 h-6 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer accent-indigo-600">
+                        
+                        <div class="${textStyle}">
+                            <h3 class="font-bold text-lg">${task.name}</h3>
+                            <div class="text-sm flex flex-wrap gap-2 mt-1">
+                                <span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold border border-blue-200">
+                                    <i class="fas fa-book mr-1"></i> ${task.category}
+                                </span>
+                                <span class="${getUrgencyColor(task.date)} px-2 py-0.5 rounded text-xs font-semibold border">
+                                    <i class="far fa-calendar-alt mr-1"></i> ${formattedDate}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 w-full md:w-auto justify-end">
+                        <button onclick="editTask(${task.id})" class="${task.completed ? 'hidden' : ''} text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteTask(${task.id})" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                taskList.appendChild(li);
+            });
+
+            saveToLocal();
+        }
+
+        // Helper: Warna urgency berdasarkan tanggal
+        function getUrgencyColor(dateString) {
+            const today = new Date().setHours(0,0,0,0);
+            const targetDate = new Date(dateString).setHours(0,0,0,0);
+            
+            if (targetDate < today) return 'bg-red-100 text-red-800 border-red-200'; // Terlewat
+            if (targetDate === today) return 'bg-orange-100 text-orange-800 border-orange-200'; // Hari ini
+            return 'bg-gray-100 text-gray-600 border-gray-200'; // Masa depan
+        }
+
+        // Fungsi Tambah / Update (CRUD: Create & Update)
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('taskName').value;
+            const category = document.getElementById('taskCategory').value;
+            const date = document.getElementById('taskDate').value;
+            const id = document.getElementById('taskId').value;
+
+            if (isEditing) {
+                // Update
+                tasks = tasks.map(t => t.id == id ? { ...t, name, category, date } : t);
+                resetForm();
+            } else {
+                // Create
+                const newTask = {
+                    id: Date.now(),
+                    name,
+                    category,
+                    date,
+                    completed: false
+                };
+                tasks.push(newTask);
+            }
+
+            form.reset();
+            renderTasks();
+        });
+
+        // Fungsi Toggle Selesai (Pindah Tab)
+        function toggleComplete(id) {
+            tasks = tasks.map(t => {
+                if (t.id === id) {
+                    return { ...t, completed: !t.completed };
+                }
+                return t;
+            });
+            // Beri sedikit delay agar user melihat efek ceklis sebelum hilang
+            setTimeout(renderTasks, 300); 
+        }
+
+        // Fungsi Hapus (CRUD: Delete)
+        function deleteTask(id) {
+            if(confirm('Yakin ingin menghapus tugas ini?')) {
+                tasks = tasks.filter(t => t.id !== id);
+                renderTasks();
+            }
+        }
+
+        // Fungsi Persiapan Edit
+        function editTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                document.getElementById('taskName').value = task.name;
+                document.getElementById('taskCategory').value = task.category;
+                document.getElementById('taskDate').value = task.date;
+                document.getElementById('taskId').value = task.id;
+
+                submitBtn.innerHTML = '<i class="fas fa-save mr-2"></i> Simpan Perubahan';
+                submitBtn.classList.replace('bg-indigo-600', 'bg-green-600');
+                submitBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-green-700');
+                cancelBtn.classList.remove('hidden');
+                
+                isEditing = true;
+                window.scrollTo(0,0); // Scroll ke form
+            }
+        }
+
+        // Fungsi Reset Form
+        function resetForm() {
+            form.reset();
+            isEditing = false;
+            submitBtn.innerHTML = '<i class="fas fa-plus mr-2"></i> Tambah Tugas';
+            submitBtn.classList.replace('bg-green-600', 'bg-indigo-600');
+            submitBtn.classList.replace('hover:bg-green-700', 'hover:bg-indigo-700');
+            cancelBtn.classList.add('hidden');
+        }
+
+        // Fungsi Switch Tab
+        function switchTab(tab) {
+            currentTab = tab;
+            const btnActive = document.getElementById('tabActive');
+            const btnCompleted = document.getElementById('tabCompleted');
+
+            if (tab === 'active') {
+                btnActive.className = "w-1/2 py-4 text-center font-medium text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50 focus:outline-none transition";
+                btnCompleted.className = "w-1/2 py-4 text-center font-medium text-gray-500 hover:text-indigo-600 focus:outline-none transition";
+            } else {
+                btnCompleted.className = "w-1/2 py-4 text-center font-medium text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50 focus:outline-none transition";
+                btnActive.className = "w-1/2 py-4 text-center font-medium text-gray-500 hover:text-indigo-600 focus:outline-none transition";
+            }
+            renderTasks();
+        }
+
+        // Local Storage
+        function saveToLocal() {
+            localStorage.setItem('myTasks', JSON.stringify(tasks));
+        }
+
+        // Initial Render
+        renderTasks();
+    </script>
+</body>
+</html>
